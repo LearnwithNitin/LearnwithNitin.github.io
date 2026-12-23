@@ -254,7 +254,7 @@ button,input{font:inherit}
 @media (max-width: 900px){
   .hero-grid,.res-grid,.explore-grid{grid-template-columns:1fr}
   .rule-grid{grid-template-columns:1fr 1fr}
-  .game{grid-template-columns:minmax(0,1fr);grid-template-areas:"turn" "score" "map" "input" "log";grid-template-rows:auto}
+  .game{grid-template-columns:minmax(0,1fr);grid-template-areas:"turn" "input" "map" "score" "log";grid-template-rows:auto}
   .g-turn{position:sticky;top:0;z-index:10}
   .imap-svg{max-height:none}
   .info{position:static}
@@ -827,6 +827,34 @@ const GameEngine = (function () {
     const [c, st] = p.split(':'); if (st) capitalIndex[c] = [st];
   });
 
+  /* ---------- small spelling mistakes ---------- */
+  const NOT_STATES = ['manipal', 'karnal', 'karna', 'tirupur', 'tirupati', 'nagaon', 'bikaner', 'asia', 'syria'];
+  function editDistance(a, b) {                       // letters added, dropped, changed or swapped
+    const d = [];
+    for (let i = 0; i <= a.length; i++) { d[i] = [i]; for (let j = 1; j <= b.length; j++) d[i][j] = i ? 0 : j; }
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  /* The one state this is clearly meant to be, or null. 1 slip allowed in short names, 2 in names of 7+ letters. */
+  function closeState(n) {
+    const q = n.replace(/ /g, '');
+    if (q.length < 4) return null;
+    let best = null, bestD = 9, tie = false;
+    STATES.forEach(s => {
+      const t = normalise(s.name).replace(/ /g, '');
+      if (t.length < 5) return;                       // Goa must be exact
+      const k = editDistance(q, t);
+      if (k > (t.length >= 7 ? 2 : 1)) return;
+      if (k < bestD) { best = s; bestD = k; tie = false; } else if (k === bestD) tie = true;
+    });
+    if (!best || tie) return null;
+    const other = [...utSet, ...Object.keys(capitalIndex), ...NOT_STATES];
+    return other.some(o => editDistance(q, o.replace(/ /g, '')) <= bestD) ? null : best;
+  }
+
   /* ---------- answer validation (the only place answers are judged) ---------- */
   function validateAnswer(raw) {
     const n = normalise(raw);
@@ -835,6 +863,8 @@ const GameEngine = (function () {
     if (n === 'chandigarh') return { kind: 'ut', name: 'Chandigarh', note: 'capital' };
     if (utSet.has(n)) return { kind: 'ut', name: raw.trim() };
     if (capitalIndex[n]) return { kind: 'capital', capitalOf: capitalIndex[n], name: raw.trim() };
+    const near = closeState(n);
+    if (near) return { kind: 'state', state: near, corrected: true };
     return { kind: 'invalid', name: raw.trim() };
   }
 
@@ -915,7 +945,7 @@ const GameEngine = (function () {
         p.score++;
         p.claimed.push(s.id);
         return finishTurn({ outcome: 'correct', missed: false, stateId: s.id, text: s.name,
-          message: 'Excellent! ' + s.name + ' belongs to ' + p.name + '!' });
+          message: v.corrected ? 'Correct! Spelling tip: it is written "' + s.name + '".' : 'Excellent! ' + s.name + ' belongs to ' + p.name + '!' });
       }
       if (v.kind === 'empty') return finishTurn({ outcome: 'empty', missed: true, text: '', message: 'No answer given. That is a missed turn.' });
       let message;
@@ -957,7 +987,16 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const FEEDBACK_PAUSE_MS = 1500;     // time to read the result before the next player's 5 seconds start
+  const isPhone = () => window.matchMedia('(max-width: 900px)').matches;
+  const feedbackPause = () => isPhone() ? 2800 : 1500;     // time to read the result and see the map before the next turn
+
+  /* Phones: slide an element up to just below the sticky turn card. */
+  function slideTo(id) {
+    if (!isPhone() || current !== 'game') return;
+    const top = $(id).getBoundingClientRect().top + window.scrollY - $('turnCard').offsetHeight - 10;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: calm ? 'auto' : 'smooth' });
+  }
 
   /* ---------------------------------------------------------------- screens */
   const screens = ['home', 'setup', 'game', 'results', 'explore'];
@@ -1094,6 +1133,7 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
     $('voiceNote').textContent = Voice.available ? '' : Voice.unavailableNote;
     setInputEnabled(true);
     renderTurn(false);
+    slideTo('answerForm');
     $('answer').focus({ preventScroll: true });
     armTimer();
   }
@@ -1139,7 +1179,9 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
     clearInterval(tickHandle); clearTimeout(expiryHandle);
     token = null;
     Voice.cancel();
+    $('answer').blur();                                      // closes the phone keyboard...
     setInputEnabled(false);
+    setTimeout(() => slideTo('feedback'), 300);              // ...then shows the result with the map under it
     $('timer').classList.add('idle');
     $('timer').classList.remove('warn', 'urgent');
     if (r.outcome === 'correct') Sound.correct(); else if (r.outcome === 'timeout') Sound.timeUp(); else Sound.wrong();
@@ -1159,9 +1201,9 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
     }
     addLog(r);
     renderScores();
-    if (r.over) { nextTurnHandle = setTimeout(endGame, FEEDBACK_PAUSE_MS); return; }
+    if (r.over) { nextTurnHandle = setTimeout(endGame, feedbackPause()); return; }
     renderTurn(true);
-    nextTurnHandle = setTimeout(beginTurn, FEEDBACK_PAUSE_MS);
+    nextTurnHandle = setTimeout(beginTurn, feedbackPause());
   }
 
   /* ---------- rendering ---------- */
@@ -1305,8 +1347,8 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
       if (!active) return;
       active = false; setMicUI(false);
       try { if (rec) rec.stop(); if (dict) dict.stop().catch(() => {}); } catch (e) {}
-      // Prefer an alternative that is an exact state name; never fuzzy-match.
-      const pick = r.alts.find(a => GameEngine.validateAnswer(a).kind === 'state') || r.text;
+      // Prefer an alternative that is an exact state name.
+      const pick = r.alts.find(a => { const v = GameEngine.validateAnswer(a); return v.kind === 'state' && !v.corrected; }) || r.text;
       showHeard(pick, true);
       if (onDone) onDone(pick);
     }
