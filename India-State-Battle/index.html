@@ -311,6 +311,7 @@ button,input{font:inherit}
       <span><b>India State Battle</b><small>by LearnwithNitin</small></span>
     </button>
     <span class="spacer"></span>
+    <button class="btn btn-ghost btn-small" type="button" id="soundBtn" aria-label="Sound is on. Tap to turn off">🔊</button>
     <button class="btn btn-ghost btn-small" type="button" data-go="explore" id="topExplore">Explore India</button>
   </div></div>
 </header>
@@ -977,6 +978,44 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
   });
   $('year').textContent = new Date().getFullYear();
 
+  /* ---------------------------------------------------------------- sound effects (made by the browser, no audio files) */
+  const Sound = (function () {
+    let ctx = null, on = true;
+    function ready() {
+      if (!on) return false;
+      try {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state !== 'running') ctx.resume().catch(() => {});
+        return true;
+      } catch (e) { return false; }
+    }
+    function note(freq, at, len, type, vol) {
+      const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + len + 0.02);
+    }
+    function play(notes, type, vol) { if (ready()) notes.forEach(n => note(n[0], n[1], n[2], type, vol)); }
+    $('soundBtn').addEventListener('click', () => {
+      on = !on;
+      $('soundBtn').textContent = on ? '🔊' : '🔇';
+      $('soundBtn').setAttribute('aria-label', on ? 'Sound is on. Tap to turn off' : 'Sound is off. Tap to turn on');
+      if (on) play([[784, 0, .15]], 'triangle', .3);
+      else if (ctx) ctx.suspend().catch(() => {});
+    });
+    return {
+      start: () => play([[392, 0, .14], [523, .13, .14], [659, .26, .24]], 'triangle', .3),
+      correct: () => play([[659, 0, .14], [880, .11, .16], [1175, .22, .32]], 'triangle', .35),
+      wrong: () => play([[262, 0, .2], [196, .18, .34]], 'triangle', .4),
+      timeUp: () => play([[330, 0, .16], [262, .16, .16], [196, .32, .4]], 'triangle', .4),
+      tick: secs => play([[secs <= 3 ? 1046 : 784, 0, .07]], 'sine', secs <= 3 ? .3 : .18),
+      win: () => play([[523, 0, .16], [659, .15, .16], [784, .3, .16], [1046, .45, .5], [784, .45, .5], [659, .45, .5]], 'triangle', .22)
+    };
+  })();
+
   /* ---------------------------------------------------------------- home map preview */
   const homeMap = IndiaMap.create($('homeMap'), { ariaLabel: 'Map of India with some states coloured blue and gold' });
   ['RJ', 'MH', 'KL', 'AS', 'OD', 'PB'].forEach(id => homeMap.setStatus(id, 'p1'));
@@ -1015,6 +1054,7 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
 
   function startGame(names, solo) {
     stopGame();
+    Sound.start();
     solo = !!solo;
     game = GameEngine.createGame(names, { solo });
     document.body.classList.toggle('solo', solo);
@@ -1063,6 +1103,7 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
   function armTimer() {
     clearInterval(tickHandle); clearTimeout(expiryHandle);
     const myToken = token;
+    let lastTick = 0;
     const update = () => {
       const left = game.remainingMs(performance.now());
       const secs = Math.ceil(left / 1000);
@@ -1072,6 +1113,8 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
       t.classList.toggle('warn', secs <= 5 && secs > 3);
       t.classList.toggle('urgent', secs <= 3);
       t.setAttribute('aria-label', secs + ' seconds left');
+      // last five seconds tick, but stay quiet while the microphone is listening
+      if (secs >= 1 && secs <= 5 && secs !== lastTick) { lastTick = secs; if (!$('micBtn').classList.contains('listening')) Sound.tick(secs); }
     };
     update();
     tickHandle = setInterval(update, 100);
@@ -1099,6 +1142,7 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
     setInputEnabled(false);
     $('timer').classList.add('idle');
     $('timer').classList.remove('warn', 'urgent');
+    if (r.outcome === 'correct') Sound.correct(); else if (r.outcome === 'timeout') Sound.timeUp(); else Sound.wrong();
 
     if (r.outcome === 'correct') {
       gameMap.setStatus(r.stateId, r.player === 0 ? 'p1' : 'p2');
@@ -1337,6 +1381,7 @@ if (typeof module !== 'undefined') module.exports = { GameEngine };
     ScoreCard.setup(s, w);
     show('results');
     if (typeof gcEvent === 'function') gcEvent(s.solo ? 'statebattle-finished-1p' : 'statebattle-finished-2p', s.solo ? 'India State Battle 1-player game finished' : 'India State Battle 2-player game finished');
+    Sound.win();
     confetti();
   }
   $('againBtn').addEventListener('click', () => startGame(lastNames, lastSolo));
