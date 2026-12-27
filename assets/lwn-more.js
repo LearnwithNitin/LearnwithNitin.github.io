@@ -23,6 +23,7 @@ var T={
 'India-State-Battle':['India State Battle','Geography · Grades 4–8','Name a state and claim it on the map'],
 'Indian-Spices-Explorer':['Indian Spices Explorer','General Knowledge · Grades 6–8','25 spices with Hindi names']};
 var N={
+'vedic-maths-multiply-by-11':['Vedic-math-game-basic','Vedicmathslearningadventure','LearnwithNitin-Vedic-Maths-Challenge-Advanced'],
 'GrammarQuest':['English-Tenses-Mastery-Academy','Word-Power-Quiz','India-State-Battle'],
 'WordQuest':['Word-Power-Quiz','Phrasequest','India-State-Battle'],
 'Phrasequest':['Communication-City','WordQuest','Indian-Spices-Explorer'],
