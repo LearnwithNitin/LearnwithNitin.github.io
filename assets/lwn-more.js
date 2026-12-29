@@ -19,6 +19,7 @@ var T={
 'fractions-quiz':['Fractions Quiz','Maths · Grades 5–7','60 questions in three levels'],
 'Averages-Percentages-Quiz':['Averages & Percentages Quiz','Maths · Grades 6–8','Percentages, profit, loss and discount'],
 'Prime-Time-Math-Quiz':['Prime Time Quiz','Maths · Grade 6','Factors, primes, HCF and LCM'],
+'Number-Play-Quiz':['Number Play Quiz','Maths · Grade 6','Supercells, palindromes and 6174'],
 'Sanskrit-Basics-Grade-6-8':['Sanskrit Basics','Sanskrit · Grades 6–8','Vibhakti, dhatu roop and shabd roop'],
 'India-State-Battle':['India State Battle','Geography · Grades 4–8','Name a state and claim it on the map'],
 'Indian-Spices-Explorer':['Indian Spices Explorer','General Knowledge · Grades 6–8','25 spices with Hindi names']};
@@ -38,6 +39,7 @@ var N={
 'fractions-quiz':['Averages-Percentages-Quiz','Prime-Time-Math-Quiz','Vedic-math-game-basic'],
 'Averages-Percentages-Quiz':['fractions-quiz','LearnwithNitin-Vedic-Maths-Challenge-Advanced','Word-Power-Quiz'],
 'Prime-Time-Math-Quiz':['fractions-quiz','Maths-academy_Grade_6','Vedic-math-game-basic'],
+'Number-Play-Quiz':['Prime-Time-Math-Quiz','Maths-academy_Grade_6','Vedic-math-game-basic'],
 'Sanskrit-Basics-Grade-6-8':['GrammarQuest','Indian-Spices-Explorer','India-State-Battle'],
 'India-State-Battle':['Indian-Spices-Explorer','Vedic-math-game-basic','Word-Power-Quiz'],
 'Indian-Spices-Explorer':['India-State-Battle','WordQuest','Vedic-math-game-basic'],
